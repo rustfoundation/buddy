@@ -127,6 +127,15 @@
       "restricted": false
     },
     {
+      "id": "b382b982-8535-11ea-93de-2bf1bdf20798",
+      "name": "logs_read_archives",
+      "display_name": "Logs Read Archives",
+      "description": "Read Log Archives location and use it for rehydration.",
+      "group_name": "Log Management",
+      "name_aliases": [],
+      "restricted": false
+    },
+    {
       "id": "b6bf9ac6-9a59-11ec-8480-da7ad0900002",
       "name": "notebooks_read",
       "display_name": "Notebooks Read",
