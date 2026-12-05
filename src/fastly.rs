@@ -35,6 +35,7 @@ pub(crate) async fn login(vm: &str) -> anyhow::Result<()> {
     install_guest_env(
         vm,
         "fastly.env",
+        "fastly",
         &[
             ("FASTLY_API_TOKEN", &api_token),
             ("FASTLY_DISABLE_AUTH_COMMAND", "1"),

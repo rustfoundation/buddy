@@ -1,5 +1,12 @@
 # Authentication
 
+`just login-datadog` and `just login-fastly` store the credentials in the VM
+under `~/.config/buddy/` and install `pup` and `fastly` wrappers that read these
+files on every run. A rotated token or a logout therefore takes effect for these
+commands in agents that are already running, without restarting them. However,
+running agents keep the old values in their environment, so to cut off their
+access, revoke the token.
+
 ## Datadog authentication
 
 Buddy uses a [Datadog service access token](https://docs.datadoghq.com/account_management/service-access-tokens/)

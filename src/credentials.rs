@@ -24,15 +24,28 @@ pub(crate) fn read_secret(reference: &str) -> anyhow::Result<String> {
     Ok(output.trim().to_owned())
 }
 
-/// Installs credentials in the guest's Buddy config directory.
+/// Installs `environment` as credentials in the guest's Buddy config directory.
 ///
 /// The credentials are sent over stdin so they never appear in the `limactl`
 /// arguments. The bundled script creates the destination with restrictive
-/// permissions and adds it to the guest's shell profile.
-fn install_guest(vm: &str, credentials_name: &str, credentials: &[u8]) -> anyhow::Result<()> {
-    if Path::new(credentials_name).file_name() != Some(OsStr::new(credentials_name)) {
+/// permissions, adds it to the guest's shell profile, and installs a wrapper
+/// for `program` that clears the variables in `environment` and reads the
+/// destination on every run.
+pub(crate) fn install_guest_env(
+    vm: &str,
+    credentials_name: &str,
+    program: &str,
+    environment: &[(&str, &str)],
+) -> anyhow::Result<()> {
+    if !is_filename(credentials_name) {
         bail!("Expected a credentials filename, not a path.");
     }
+    if !is_filename(program) {
+        bail!("Expected a program name, not a path.");
+    }
+    // This also rejects invalid variable names, which the script writes
+    // unquoted into the wrapper.
+    let credentials = serialize_env(environment)?;
 
     let mut child = Command::new("limactl")
         .args([
@@ -43,7 +56,9 @@ fn install_guest(vm: &str, credentials_name: &str, credentials: &[u8]) -> anyhow
             INSTALL_GUEST_CREDENTIALS,
             "bash",
             credentials_name,
+            program,
         ])
+        .args(environment.iter().map(|&(name, _)| name))
         .stdin(Stdio::piped())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -54,22 +69,13 @@ fn install_guest(vm: &str, credentials_name: &str, credentials: &[u8]) -> anyhow
         .stdin
         .take()
         .context("failed to open limactl stdin")?
-        .write_all(credentials);
+        .write_all(credentials.as_bytes());
     let status = child.wait().context("failed to wait for limactl")?;
 
     if !status.success() {
         bail!("limactl exited with {status}");
     }
     write_result.context("failed to send credentials to the guest")
-}
-
-pub(crate) fn install_guest_env(
-    vm: &str,
-    credentials_name: &str,
-    environment: &[(&str, &str)],
-) -> anyhow::Result<()> {
-    let credentials = serialize_env(environment)?;
-    install_guest(vm, credentials_name, credentials.as_bytes())
 }
 
 fn serialize_env(environment: &[(&str, &str)]) -> anyhow::Result<String> {
@@ -86,6 +92,10 @@ fn serialize_env(environment: &[(&str, &str)]) -> anyhow::Result<String> {
     }
 
     Ok(credentials)
+}
+
+fn is_filename(name: &str) -> bool {
+    Path::new(name).file_name() == Some(OsStr::new(name))
 }
 
 fn is_valid_env_name(name: &str) -> bool {
@@ -107,6 +117,16 @@ mod tests {
         assert_eq!(shell_quote(""), "''");
         assert_eq!(shell_quote("plain"), "'plain'");
         assert_eq!(shell_quote("a b'$HOME"), "'a b'\\''$HOME'");
+    }
+
+    #[test]
+    fn validates_filenames() {
+        for name in ["datadog.env", "pup", ".env"] {
+            assert!(is_filename(name), "{name:?} should be valid");
+        }
+        for name in ["", ".", "..", "/pup", "bin/pup", "../pup", "pup/"] {
+            assert!(!is_filename(name), "{name:?} should be invalid");
+        }
     }
 
     #[test]

@@ -30,6 +30,7 @@ pub(crate) fn login(vm: &str) -> anyhow::Result<()> {
     install_guest_env(
         vm,
         "datadog.env",
+        "pup",
         &[
             ("DD_ACCESS_TOKEN", &access_token),
             ("DD_SITE", "https://app.datadoghq.com/"),
