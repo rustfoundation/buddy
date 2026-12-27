@@ -6,6 +6,7 @@ set default-list := true
 
 vm := "buddy"
 config_dir := "$HOME/.config/buddy"
+install_claude := "curl -fsSL https://claude.ai/install.sh | bash"
 
 host:
     mkdir -p "{{ env('HOME') / 'buddy' }}"
@@ -35,7 +36,10 @@ login-codex:
     limactl shell "{{ vm }}" bash -lc 'codex login --device-auth'
 
 login-claude:
-    limactl shell "{{ vm }}" bash -lc 'claude auth login'
+    limactl shell "{{ vm }}" bash -eo pipefail -lc '\
+        export PATH="$HOME/.local/bin:$PATH"; \
+        command -v claude >/dev/null || {{ install_claude }}; \
+        exec claude auth login'
 
 login-datadog:
     cargo run --quiet -- login-datadog "{{ vm }}"
@@ -60,7 +64,7 @@ upgrade:
     limactl shell "{{ vm }}" sudo apt-get upgrade
     limactl shell "{{ vm }}" bash -lc 'brew update && brew upgrade --yes'
     limactl shell "{{ vm }}" bash -lc 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
-    limactl shell "{{ vm }}" bash -o pipefail -lc 'curl -fsSL https://claude.ai/install.sh | bash'
+    limactl shell "{{ vm }}" bash -o pipefail -lc '{{ install_claude }}'
     # stop the old running app-server and start it again using the newly installed binary.
     limactl shell "{{ vm }}" bash -lc \
         'pkill -x codex || true; exec codex app-server daemon bootstrap'
